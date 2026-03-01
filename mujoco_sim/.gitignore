@@ -1,0 +1,12 @@
+# rendered videos (too large for git)
+videos/
+
+# generated per-run scene XMLs (written at runtime)
+crazyflie2/hover_scene.xml
+crazyflie2/figure8_scene.xml
+crazyflie2/wide_scene.xml
+wide_scene.xml
+
+# Python cache
+__pycache__/
+*.pyc
