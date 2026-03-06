@@ -14,6 +14,8 @@ from src.rho_adapter import RhoAdapter
 import matplotlib.pyplot as plt
 import argparse
 
+DATA_DIR = Path(__file__).resolve().parents[1] / 'data'
+
 def compute_tracking_error(x_all, trajectory, dt):
     """Compute L2 tracking error over the trajectory"""
     errors = []
@@ -203,7 +205,7 @@ def main(
         print(f"Maximum L2 Error: {max_error:.4f} meters")
 
         # Save data
-        data_dir = Path('../data')
+        data_dir = DATA_DIR
         
         # Create ALL necessary directories (including both old and new)
         for dir_name in ['iterations', 'rho_history', 'trajectory_costs', 'control_efforts', 
@@ -255,7 +257,7 @@ def main(
             print(f"Saved rho {main.last_rho} for next run")
 
         # After simulation, save trajectory data
-        data_dir = Path('../data')
+        data_dir = DATA_DIR
         (data_dir / 'trajectories').mkdir(parents=True, exist_ok=True)
         
         # Save position data

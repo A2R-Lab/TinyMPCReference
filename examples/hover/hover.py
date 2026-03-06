@@ -13,6 +13,8 @@ from scipy.spatial.transform import Rotation as spRot
 import matplotlib.pyplot as plt
 import argparse
 
+DATA_DIR = Path(__file__).resolve().parents[1] / 'data'
+
 def compute_hover_error(x_all, xg):
     """Compute L2 tracking error over the hover trajectory"""
     errors = []
@@ -170,7 +172,7 @@ def main(
     print(f"Maximum L2 Error: {max_error:.4f} meters")
 
     # Save data
-    data_dir = Path('../data')
+    data_dir = DATA_DIR
         
     # Create ALL necessary directories (including both old and new)
     for dir_name in ['iterations', 'rho_history', 'trajectory_costs', 'control_efforts', 
