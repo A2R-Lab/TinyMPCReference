@@ -6,7 +6,14 @@ from autograd import jacobian
 import math
 
 class QuadrotorDynamics:
-    def __init__(self):
+    def __init__(
+        self,
+        k_drag=0.0,
+        k_pos=0.0,
+        k_ang_drag=0.0,
+        k_yaw_spring=0.0,
+        payload_gravity_coeff=None,
+    ):
         # Quadrotor parameters
         self.mass = 0.035
         self.J = np.array([[1.66e-5, 0.83e-6, 0.72e-6], 
@@ -24,6 +31,25 @@ class QuadrotorDynamics:
         
         self.nx = 12
         self.nu = 4
+
+        self.k_drag = self._as_vec3(k_drag)
+        self.k_pos = self._as_vec3(k_pos)
+        self.k_ang_drag = self._as_vec3(k_ang_drag)
+        self.k_yaw_spring = float(k_yaw_spring)
+        if payload_gravity_coeff is None:
+            payload_gravity_coeff = np.zeros(3)
+        self.payload_gravity_coeff = self._as_vec3(payload_gravity_coeff)
+
+        self.thrust_mat = np.array([
+            [0, 0, 0, 0],
+            [0, 0, 0, 0],
+            [self.kt, self.kt, self.kt, self.kt],
+        ])
+        self.torque_mat = np.array([
+            [-self.el*self.kt, -self.el*self.kt, self.el*self.kt, self.el*self.kt],
+            [-self.el*self.kt, self.el*self.kt, self.el*self.kt, -self.el*self.kt],
+            [-self.km, self.km, -self.km, self.km],
+        ])
         
         self.hover_thrust = (self.mass * self.g / self.kt / 4) * np.ones(4)
 
@@ -34,23 +60,31 @@ class QuadrotorDynamics:
         v = x[7:10]
         omg = x[10:13]
         Q = self.qtoQ(q)
+        phi = self.qtorp(q)
 
         dr = v
         dq = 0.5 * self.L(q) @ self.H @ omg
         
         # Base acceleration
-        dv = np.array([0, 0, -self.g]) + (1/self.mass) * Q @ np.array([[0, 0, 0, 0], 
-                                                                       [0, 0, 0, 0], 
-                                                                       [self.kt, self.kt, self.kt, self.kt]]) @ u
+        dv = np.array([0, 0, -self.g]) + (1/self.mass) * Q @ self.thrust_mat @ u
+        dv -= (self.k_drag / self.mass) * v
+        dv -= (self.k_pos / self.mass) * r
         
         # Add wind acceleration if provided
         if wind_vec is not None:
             dv += wind_vec
+
+        tau_ang_drag = -self.k_ang_drag * omg
+        tau_payload = self.payload_gravity_coeff * phi
+        tau_yaw_spring = np.array([0.0, 0.0, -self.k_yaw_spring * phi[2]])
         
-        domg = inv(self.J) @ (-self.hat(omg) @ self.J @ omg + 
-                             np.array([[-self.el*self.kt, -self.el*self.kt, self.el*self.kt, self.el*self.kt], 
-                                     [-self.el*self.kt, self.el*self.kt, self.el*self.kt, -self.el*self.kt], 
-                                     [-self.km, self.km, -self.km, self.km]]) @ u)
+        domg = inv(self.J) @ (
+            -self.hat(omg) @ self.J @ omg
+            + self.torque_mat @ u
+            + tau_payload
+            + tau_ang_drag
+            + tau_yaw_spring
+        )
 
         return np.hstack([dr, dq, dv, domg])
 
@@ -92,6 +126,25 @@ class QuadrotorDynamics:
         return np.array([[0, -v[2], v[1]],
                         [v[2], 0, -v[0]],
                         [-v[1], v[0], 0]])
+
+    @staticmethod
+    def _as_vec3(value):
+        arr = np.asarray(value)
+        if arr.shape == ():
+            return np.full(3, arr)
+        if arr.shape == (3,):
+            return arr
+        raise ValueError("Expected a scalar or length-3 array-like value")
+
+    @staticmethod
+    def spectral_shaping_defaults():
+        return {
+            "k_drag": np.array([0.02, 0.02, 0.02]),
+            "k_pos": np.array([0.03, 0.03, 0.03]),
+            "k_ang_drag": np.array([1.0e-6, 1.0e-6, 1.0e-6]),
+            "k_yaw_spring": 5.0e-6,
+            "payload_gravity_coeff": np.array([5.0e-6, 5.0e-6, 0.0]),
+        }
 
     @staticmethod
     def L(q):

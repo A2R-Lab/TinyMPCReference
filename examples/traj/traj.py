@@ -9,6 +9,7 @@ from utils.visualization import visualize_trajectory, plot_iterations, plot_rho_
 from utils.traj_simulation import simulate_with_controller
 from scipy.spatial.transform import Rotation as spRot
 from utils.reference_trajectories import Figure8Reference
+from utils.quadrotor_model import add_spectral_shaping_args, format_quadrotor_kwargs, resolve_quadrotor_kwargs
 from src.rho_adapter import RhoAdapter
 import matplotlib.pyplot as plt
 import argparse
@@ -47,11 +48,23 @@ def parse_args():
                         help='Generate paper-quality comparison plots')
     parser.add_argument('--wind-seed', type=int, default=42,
                         help='Random seed for wind generation')
+    add_spectral_shaping_args(parser)
     return parser.parse_args()
 
-def main(use_rho_adaptation=False, use_recaching=False, use_wind=False, traj_type='full', use_heuristic=False, wind_seed=42):
+def main(
+    use_rho_adaptation=False,
+    use_recaching=False,
+    use_wind=False,
+    traj_type='full',
+    use_heuristic=False,
+    wind_seed=42,
+    quad_kwargs=None,
+):
+    if quad_kwargs is None:
+        quad_kwargs = {}
+
     # Create quadrotor instance
-    quad = QuadrotorDynamics()
+    quad = QuadrotorDynamics(**quad_kwargs)
 
     # Initialize hover state (for linearization)
     rg = np.array([0.0, 0, 0.0])
@@ -154,6 +167,7 @@ def main(use_rho_adaptation=False, use_recaching=False, use_wind=False, traj_typ
         print(f"Starting trajectory tracking simulation with:")
         print(f"- Rho adaptation: {'enabled' if use_rho_adaptation else 'disabled'}")
         print(f"- Cache recomputation: {'enabled' if use_recaching else 'disabled'}")
+        print(f"- Spectral shaping: {format_quadrotor_kwargs(quad_kwargs)}")
 
         simulation_result = simulate_with_controller(
             x0=x0,
@@ -206,6 +220,8 @@ def main(use_rho_adaptation=False, use_recaching=False, use_wind=False, traj_typ
             suffix += '_wind'
         if use_recaching:
             suffix += '_recache'
+        if quad_kwargs:
+            suffix += '_shaped'
         suffix += f'_{traj_type}'
 
         # Save ALL metrics (both old and new)
@@ -263,6 +279,7 @@ def main(use_rho_adaptation=False, use_recaching=False, use_wind=False, traj_typ
 
 if __name__ == "__main__":
     args = parse_args()
+    quad_kwargs = resolve_quadrotor_kwargs(args)
     
     if args.plot_paper:
         plot_paper_trajectory_comparison()
@@ -284,4 +301,5 @@ if __name__ == "__main__":
                  use_wind=args.wind,
                  traj_type=traj_type,
                  use_heuristic=args.heuristic,
-                 wind_seed=args.wind_seed)
+                 wind_seed=args.wind_seed,
+                 quad_kwargs=quad_kwargs)

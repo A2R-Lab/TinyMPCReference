@@ -7,6 +7,7 @@ A reference implementation of TinyMPC in pure Python. The original C++ implement
 - Trajectory tracking with figure-8 pattern
 - Adaptive MPC with penalty parameter (rho) adaptation
 - Wind disturbance simulation
+- Optional drag/spring/torque terms for spectrum shaping
 - Performance metrics and visualization tools
 
 ## Installation
@@ -44,12 +45,23 @@ python3 examples/traj/traj.py --adapt
 
 # Run with wind disturbance
 python3 examples/traj/traj.py --wind
+
+# Run hover with the shaped-spectrum preset
+python3 examples/hover/hover.py --spectral-shaping
+
+# Override shaping coefficients manually
+python3 examples/hover/hover.py --k-drag 0.02 --k-pos 0.03 --payload-gravity-coeff 5e-6 5e-6 0
+
+# Inspect hover linearization eigenvalues
+python3 examples/analysis/quad_spectrum.py
 ```
 
 ### Command Line Arguments
 
 - `--adapt`: Enable rho adaptation
 - `--wind`: Enable wind disturbance (functionality enabled only for trajectory tracking for now) 
+- `--spectral-shaping`: Enable the default drag/spring/torque preset
+- `--k-drag`, `--k-pos`, `--k-ang-drag`, `--k-yaw-spring`, `--payload-gravity-coeff`: Override the quadrotor shaping coefficients from the CLI
 
 ## Project Structure
 ```
@@ -65,6 +77,8 @@ python3 examples/traj/traj.py --wind
 ├── examples/
 │   ├── hover/
 │   │   └── hover.py        # Hover control example
+│   ├── analysis/
+│   │   └── quad_spectrum.py # Hover linearization spectrum inspection
 │   └── traj/
 │       └── traj.py         # Trajectory tracking example
 └── data/                   # Simulation results and metrics

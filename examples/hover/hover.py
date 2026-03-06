@@ -8,6 +8,7 @@ from src.tinympc import TinyMPC
 from src.rho_adapter import RhoAdapter
 from utils.visualization import visualize_trajectory, plot_iterations, plot_rho_history, plot_all_metrics, plot_state_and_costs, save_metrics, plot_comparisons, plot_hover_iterations_comparison, plot_paper_hover_iterations
 from utils.hover_simulation import simulate_with_controller
+from utils.quadrotor_model import add_spectral_shaping_args, format_quadrotor_kwargs, resolve_quadrotor_kwargs
 from scipy.spatial.transform import Rotation as spRot
 import matplotlib.pyplot as plt
 import argparse
@@ -41,18 +42,30 @@ def parse_args():
     
     parser.add_argument('--plot-paper', action='store_true',
                         help='Generate paper-ready hover iterations plot')
+    add_spectral_shaping_args(parser)
     
     return parser.parse_args()
 
-def main(use_rho_adaptation=False, use_recaching=False, use_wind=False, use_heuristic=False, rho_update_freq=1):
+def main(
+    use_rho_adaptation=False,
+    use_recaching=False,
+    use_wind=False,
+    use_heuristic=False,
+    rho_update_freq=1,
+    quad_kwargs=None,
+):
     """Main function for hover example"""
+    if quad_kwargs is None:
+        quad_kwargs = {}
+
     print("\nStarting hover simulation with:")
     print(f"- Rho adaptation: {'enabled' if use_rho_adaptation else 'disabled'}")
     print(f"- Cache recomputation: {'enabled' if use_recaching else 'disabled'}")
     print(f"- Wind disturbance: {'enabled' if use_wind else 'disabled'}")
+    print(f"- Spectral shaping: {format_quadrotor_kwargs(quad_kwargs)}")
     
     # Create quadrotor instance
-    quad = QuadrotorDynamics()
+    quad = QuadrotorDynamics(**quad_kwargs)
 
     # Initialize goal state
     rg = np.array([0.0, 0, 0.0])
@@ -174,6 +187,8 @@ def main(use_rho_adaptation=False, use_recaching=False, use_wind=False, use_heur
         suffix += '_wind'
     if use_recaching:
         suffix += f'_recache_freq_{rho_update_freq}'
+    if quad_kwargs:
+        suffix += '_shaped'
     suffix += f'_hover'
 
     # Create paper_plots directory
@@ -216,6 +231,7 @@ def main(use_rho_adaptation=False, use_recaching=False, use_wind=False, use_heur
 
 if __name__ == "__main__":
     args = parse_args()
+    quad_kwargs = resolve_quadrotor_kwargs(args)
     
     if args.plot_paper:
         from utils.visualization import plot_paper_figures
@@ -228,6 +244,7 @@ if __name__ == "__main__":
              use_recaching=args.recache,
              use_wind=args.wind,
              use_heuristic=args.heuristic,
-             rho_update_freq=1)  # Add frequency parameter here
+             rho_update_freq=1,
+             quad_kwargs=quad_kwargs)  # Add frequency parameter here
 
        
